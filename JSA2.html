@@ -1,0 +1,939 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>แบบวิเคราะห์งานเพื่อความปลอดภัย (JSA Form - E-Signature)</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts (Sarabun) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:ital,wght=0,100;0,200;0,300;0,400;0,500;0,600;0,700;0,800;1,100;1,200;1,300;1,400;1,500;1,600;1,700;1,800&display=swap" rel="stylesheet">
+    <!-- FontAwesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        body {
+            font-family: 'Sarabun', sans-serif;
+            background-color: #f3f4f6;
+        }
+        
+        /* Hide scrollbar for Chrome, Safari and Opera */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        /* Hide scrollbar for IE, Edge and Firefox */
+        .no-scrollbar {
+            -ms-overflow-style: none;  /* IE and Edge */
+            scrollbar-width: none;  /* Firefox */
+        }
+
+        /* Prevent canvas from causing scrolling gestures on mobile while signing */
+        .sig-canvas-container {
+            touch-action: none;
+        }
+
+        /* Print Optimization styles to support multi-page landscape printing without text clipping */
+        @media print {
+            @page {
+                size: A4 landscape;
+                margin: 8mm 10mm 10mm 10mm; /* Standard margins for good page break flow */
+            }
+            html, body {
+                height: auto !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                background-color: #ffffff !important;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+                overflow: visible !important; /* Allow natural scrolling and page flow */
+            }
+            .no-print {
+                display: none !important;
+            }
+            
+            /* Print Wrapper: Grow naturally to span across multiple pages */
+            .print-container {
+                width: 100% !important;
+                max-width: 100% !important;
+                height: auto !important; /* Let container stretch */
+                margin: 0 !important;
+                padding: 0 !important;
+                border: none !important; /* Hide border to prevent half borders at page breaks */
+                border-radius: 0 !important;
+                box-shadow: none !important;
+                display: block !important; /* Use standard block flow instead of flex constraints */
+                box-sizing: border-box !important;
+            }
+
+            /* Header Panel */
+            .print-header-panel {
+                padding: 8px 12px !important;
+                border-radius: 4px 4px 0 0 !important;
+                page-break-inside: avoid !important; /* Avoid split at header */
+            }
+            .print-header-panel h2 {
+                font-size: 16px !important;
+            }
+            .print-header-panel p {
+                font-size: 11px !important;
+            }
+
+            /* Meta Information Grids - Preserve landscape column layout */
+            .print-grid-4 {
+                display: grid !important;
+                grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+                background-color: #f8fafc !important;
+                page-break-inside: avoid !important;
+            }
+            .print-grid-3 {
+                display: grid !important;
+                grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+                background-color: #f8fafc !important;
+                page-break-inside: avoid !important;
+            }
+            .print-meta-cell {
+                padding: 6px 8px !important;
+                font-size: 11px !important;
+                border-color: #cbd5e1 !important;
+            }
+            .print-meta-cell label {
+                font-size: 9px !important;
+                margin-bottom: 2px !important;
+            }
+
+            /* Main Table & Multipage Print Optimization */
+            .print-table-wrapper {
+                margin-top: 10px !important;
+                margin-bottom: 10px !important;
+                overflow: visible !important; /* Ensure table elements are fully printable */
+                border-color: #cbd5e1 !important;
+            }
+            table {
+                width: 100% !important;
+                table-layout: fixed !important;
+                border-collapse: collapse !important;
+                page-break-inside: auto !important; /* Allow entire table to span multiple pages */
+            }
+            thead {
+                display: table-header-group !important; /* Repeating headers on every single printed page */
+            }
+            tr {
+                page-break-inside: avoid !important; /* Prevent single row from breaking into two pages */
+                page-break-after: auto !important;
+            }
+            th {
+                padding: 6px 3px !important;
+                font-size: 11px !important;
+                line-height: 1.2 !important;
+                background-color: #334155 !important;
+                color: #ffffff !important;
+                border-color: #475569 !important;
+            }
+            th span {
+                font-size: 9px !important;
+            }
+            td {
+                padding: 6px 8px !important;
+                font-size: 11.5px !important;
+                line-height: 1.4 !important;
+                border-color: #cbd5e1 !important;
+            }
+
+            /* Signature Blocks */
+            .print-signature-section {
+                display: grid !important;
+                grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+                gap: 12px !important;
+                margin-top: 20px !important;
+                page-break-inside: avoid !important; /* Keep whole signature section intact on one page */
+                break-inside: avoid !important;
+            }
+            .print-signature-card {
+                padding: 10px 12px !important;
+                background-color: #f8fafc !important;
+                border: 1px dashed #cbd5e1 !important;
+                border-radius: 6px !important;
+            }
+            .print-signature-card p {
+                font-size: 11px !important;
+            }
+            .print-signature-card p.mb-8 {
+                margin-bottom: 12px !important;
+            }
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8 print:p-0">
+
+    <div class="max-w-[1400px] mx-auto bg-white rounded-xl shadow-lg border border-gray-200 p-6 print-container">
+        
+        <!-- Control Header (No Print) -->
+        <div class="no-print flex flex-wrap justify-between items-center gap-4 mb-6 pb-6 border-b border-gray-200">
+            <div>
+                <h1 class="text-2xl font-bold text-slate-800 flex items-center gap-2">
+                    <i class="fa-solid fa-shield-halved text-amber-500"></i>
+                    ระบบบันทึกและเซ็นลายเซ็น JSA อิเล็กทรอนิกส์
+                </h1>
+                <p class="text-sm text-gray-500 mt-1">
+                    ข้อมูลข้อความในการพิมพ์จะไม่ถูกตัดขาดและแสดงผลครบถ้วนในทุกหน้ากระดาษ พร้อมรหัสเอกสารและลายเซ็นแบบไดนามิก
+                </p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+                <button onclick="addNewRow()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition duration-150 flex items-center gap-2 shadow-sm">
+                    <i class="fa-solid fa-plus"></i> เพิ่มขั้นตอนงาน
+                </button>
+                <button onclick="window.print()" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition duration-150 flex items-center gap-2 shadow-sm">
+                    <i class="fa-solid fa-print"></i> พิมพ์ / เซฟ PDF
+                </button>
+                <button onclick="confirmReset()" class="bg-rose-50 hover:bg-rose-100 text-rose-600 px-4 py-2 rounded-lg text-sm font-medium transition duration-150 flex items-center gap-2 border border-rose-200">
+                    <i class="fa-solid fa-rotate-left"></i> รีเซ็ตข้อมูลทั้งหมด
+                </button>
+            </div>
+        </div>
+
+        <!-- Form Header Banner -->
+        <div class="bg-slate-800 text-white p-4 print-header-panel rounded-t-lg flex flex-col md:flex-row justify-between items-center text-center md:text-left gap-4">
+            <div class="flex items-center gap-3">
+                <div class="bg-amber-500 text-slate-900 p-2.5 rounded-lg font-bold text-xl flex items-center justify-center shadow-md no-print">
+                    <i class="fa-solid fa-signature"></i>
+                </div>
+                <div>
+                    <h2 class="text-lg md:text-xl font-bold tracking-wide">แบบวิเคราะห์งานเพื่อความปลอดภัย</h2>
+                    <p class="text-xs text-slate-300 font-mono">Job Safety Analysis Form (JSA)</p>
+                </div>
+            </div>
+            <div class="text-right text-xs md:text-sm text-slate-300 flex items-center gap-2">
+                <div class="bg-slate-700 px-3 py-1.5 rounded-full border border-slate-600 flex items-center gap-1">
+                    <span class="font-semibold text-slate-400">รหัสเอกสาร:</span>
+                    <input type="text" id="docCode" oninput="saveDocCode(this.value)" class="bg-transparent text-white font-mono font-bold focus:outline-none focus:border-b focus:border-amber-500 border-b border-transparent w-36 text-center print:hidden" value="JSA-SAF-001">
+                    <span class="hidden print:inline font-mono font-bold text-white text-sm" id="print_docCode">JSA-SAF-001</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Meta Grid Info (Row 1) -->
+        <div class="grid grid-cols-1 md:grid-cols-4 border-x border-b border-gray-300 bg-slate-50 text-sm print-grid-4">
+            <!-- Col 1 -->
+            <div class="p-3 border-r border-b md:border-b-0 border-gray-200 print-meta-cell">
+                <label class="block text-xs font-semibold text-gray-500 mb-1">ชื่อบริษัท :</label>
+                <input type="text" id="meta_company" oninput="saveMetaField('company', this.value)" placeholder="ระบุชื่อบริษัท..." class="w-full bg-transparent font-medium text-gray-800 focus:outline-none focus:border-b focus:border-amber-500 border-b border-transparent pb-0.5 print:hidden" value="">
+                <span class="hidden print:block font-semibold text-slate-800 break-words" id="print_meta_company">-</span>
+            </div>
+            <!-- Col 2 -->
+            <div class="p-3 border-r border-b md:border-b-0 border-gray-200 print-meta-cell">
+                <label class="block text-xs font-semibold text-gray-500 mb-1">ลักษณะงานโครงการ :</label>
+                <input type="text" id="meta_project" oninput="saveMetaField('project', this.value)" placeholder="ระบุลักษณะงาน..." class="w-full bg-transparent font-medium text-gray-800 focus:outline-none focus:border-b focus:border-amber-500 border-b border-transparent pb-0.5 print:hidden" value="">
+                <span class="hidden print:block font-semibold text-slate-800 break-words" id="print_meta_project">-</span>
+            </div>
+            <!-- Col 3 -->
+            <div class="p-3 border-r border-b md:border-b-0 border-gray-200 print-meta-cell">
+                <label class="block text-xs font-semibold text-gray-500 mb-1">สถานที่ปฏิบัติงาน :</label>
+                <input type="text" id="meta_location" oninput="saveMetaField('location', this.value)" placeholder="ระบุสถานที่..." class="w-full bg-transparent font-medium text-gray-800 focus:outline-none focus:border-b focus:border-amber-500 border-b border-transparent pb-0.5 print:hidden" value="">
+                <span class="hidden print:block font-semibold text-slate-800 break-words" id="print_meta_location">-</span>
+            </div>
+            <!-- Col 4 -->
+            <div class="p-3 border-b md:border-b-0 border-gray-200 print-meta-cell">
+                <label class="block text-xs font-semibold text-gray-500 mb-1">ผู้จัดทำ / ผู้ประเมิน :</label>
+                <input type="text" id="meta_creator" oninput="saveMetaField('creator', this.value)" placeholder="ระบุชื่อผู้ประเมิน..." class="w-full bg-transparent font-semibold text-gray-800 focus:outline-none focus:border-b focus:border-amber-500 border-b border-transparent pb-0.5 print:hidden" value="Nattaporn Ruchiranant">
+                <span class="hidden print:block font-bold text-slate-800 break-words" id="print_meta_creator">Nattaporn Ruchiranant</span>
+            </div>
+        </div>
+
+        <!-- Meta Grid Info (Row 2) -->
+        <div class="grid grid-cols-1 md:grid-cols-4 border-x border-b border-gray-300 bg-slate-50 text-sm print-grid-4">
+            <!-- Col 1 -->
+            <div class="p-3 border-r border-b md:border-b-0 border-gray-200 print-meta-cell">
+                <label class="block text-xs font-semibold text-gray-500 mb-1">วันที่จัดทำ :</label>
+                <input type="date" id="meta_created_date" oninput="saveMetaField('created_date', this.value)" class="w-full bg-transparent font-medium text-gray-800 focus:outline-none pb-0.5 print:hidden">
+                <span class="hidden print:block font-semibold text-slate-800 break-words" id="print_meta_created_date">-</span>
+            </div>
+            <!-- Col 2 -->
+            <div class="p-3 border-r border-b md:border-b-0 border-gray-200 print-meta-cell">
+                <label class="block text-xs font-semibold text-gray-500 mb-1">วันที่ปฏิบัติงาน :</label>
+                <input type="date" id="meta_work_date" oninput="saveMetaField('work_date', this.value)" class="w-full bg-transparent font-medium text-gray-800 focus:outline-none pb-0.5 print:hidden">
+                <span class="hidden print:block font-semibold text-slate-800 break-words" id="print_meta_work_date">-</span>
+            </div>
+            <!-- Col 3 -->
+            <div class="p-3 border-r border-b md:border-b-0 border-gray-200 print-meta-cell">
+                <label class="block text-xs font-semibold text-gray-500 mb-1">ผู้ตรวจสอบ / เจ้าของงาน :</label>
+                <input type="text" id="meta_reviewer" oninput="saveMetaField('reviewer', this.value)" placeholder="ระบุชื่อผู้ตรวจสอบ..." class="w-full bg-transparent font-medium text-gray-800 focus:outline-none focus:border-b focus:border-amber-500 border-b border-transparent pb-0.5 print:hidden" value="">
+                <span class="hidden print:block font-semibold text-slate-800 break-words" id="print_meta_reviewer">-</span>
+            </div>
+            <!-- Col 4 -->
+            <div class="p-3 border-b md:border-b-0 border-gray-200 print-meta-cell">
+                <label class="block text-xs font-semibold text-gray-500 mb-1">ผู้อนุมัติ (จป.วิชาชีพ) :</label>
+                <input type="text" id="meta_approver" oninput="saveMetaField('approver', this.value)" placeholder="ระบุชื่อผู้อนุมัติ..." class="w-full bg-transparent font-medium text-gray-800 focus:outline-none focus:border-b focus:border-amber-500 border-b border-transparent pb-0.5 print:hidden" value="">
+                <span class="hidden print:block font-semibold text-slate-800 break-words" id="print_meta_approver">-</span>
+            </div>
+        </div>
+
+        <!-- Meta Grid Info (Row 3) -->
+        <div class="grid grid-cols-1 md:grid-cols-3 border-x border-b border-gray-300 bg-slate-50 text-sm rounded-b-lg print-grid-3">
+            <!-- Col 1 -->
+            <div class="p-3 border-r border-b md:border-b-0 border-gray-200 print-meta-cell">
+                <label class="block text-xs font-semibold text-gray-500 mb-1">เบอร์โทรติดต่อ :</label>
+                <input type="text" id="meta_tel" oninput="saveMetaField('tel', this.value)" placeholder="ระบุเบอร์โทร..." class="w-full bg-transparent font-medium text-gray-800 focus:outline-none focus:border-b focus:border-amber-500 border-b border-transparent pb-0.5 print:hidden" value="">
+                <span class="hidden print:block font-semibold text-slate-800 break-words" id="print_meta_tel">-</span>
+            </div>
+            <!-- Col 2 -->
+            <div class="p-3 border-r border-b md:border-b-0 border-gray-200 print-meta-cell">
+                <label class="block text-xs font-semibold text-gray-500 mb-1">หน่วยงานที่รับผิดชอบ :</label>
+                <input type="text" id="meta_dept" oninput="saveMetaField('dept', this.value)" placeholder="ระบุหน่วยงาน..." class="w-full bg-transparent font-medium text-gray-800 focus:outline-none focus:border-b focus:border-amber-500 border-b border-transparent pb-0.5 print:hidden" value="">
+                <span class="hidden print:block font-semibold text-slate-800 break-words" id="print_meta_dept">-</span>
+            </div>
+            <!-- Col 3 -->
+            <div class="p-3 border-gray-200 print-meta-cell">
+                <label class="block text-xs font-semibold text-gray-500 mb-1">เวลาปฏิบัติงาน :</label>
+                <input type="text" id="meta_time" oninput="saveMetaField('time', this.value)" placeholder="เช่น 08:00 - 17:00 น." class="w-full bg-transparent font-medium text-gray-800 focus:outline-none focus:border-b focus:border-amber-500 border-b border-transparent pb-0.5 print:hidden" value="">
+                <span class="hidden print:block font-semibold text-slate-800 break-words" id="print_meta_time">-</span>
+            </div>
+        </div>
+
+        <!-- JSA Main Table -->
+        <div class="mt-6 overflow-x-auto rounded-lg border border-gray-300 shadow-sm print-table-wrapper">
+            <table class="w-full text-left text-sm border-collapse min-w-[1100px] print:min-w-full" id="jsaTable">
+                <thead>
+                    <tr class="bg-slate-700 text-white text-xs uppercase tracking-wider text-center border-b border-gray-300">
+                        <th class="py-3 px-2 border-r border-gray-600 w-[5%] font-medium">Item<br><span class="text-[10px] text-slate-300">ลำดับ</span></th>
+                        <th class="py-3 px-3 border-r border-gray-600 w-[15%] font-medium">Step<br><span class="text-[10px] text-slate-300">ขั้นตอน</span></th>
+                        <th class="py-3 px-3 border-r border-gray-600 w-[22%] font-medium">Work Descriptions<br><span class="text-[10px] text-slate-300">รายละเอียดงาน</span></th>
+                        <th class="py-3 px-2 border-r border-gray-600 w-[7%] font-medium">Manpower<br><span class="text-[10px] text-slate-300">จำนวนคน</span></th>
+                        <th class="py-3 px-3 border-r border-gray-600 w-[22%] font-medium">Forecasted Hazards & Accidents<br><span class="text-[10px] text-slate-300">คาดการณ์อันตรายและอุบัติเหตุ</span></th>
+                        <th class="py-3 px-3 border-r border-gray-600 w-[22%] font-medium">Safety Key Points & Measures<br><span class="text-[10px] text-slate-300">มาตรการและวิธีปฏิบัติที่ปลอดภัย</span></th>
+                        <th class="py-3 px-1 w-[7%] font-medium" colspan="2">Confirmed by<br><span class="text-[10px] text-slate-300">ผู้รับรอง (Sub / Owner)</span></th>
+                    </tr>
+                </thead>
+                <tbody id="tableBody">
+                    <!-- Javascript will load rows here with mirror DIVs. -->
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Signature Section -->
+        <div class="mt-8 grid grid-cols-1 md:grid-cols-3 gap-6 text-center text-xs print-signature-section">
+            
+            <!-- Signature Box 1 -->
+            <div class="p-4 border border-dashed border-gray-300 rounded-lg bg-slate-50 flex flex-col justify-between print-signature-card min-h-[160px]">
+                <div>
+                    <p class="text-gray-400 text-[10px] uppercase font-bold tracking-wider mb-2">ผู้จัดทำ / ผู้ประเมิน</p>
+                    <div class="relative group flex flex-col items-center justify-center min-h-[80px]">
+                        <!-- Signed State -->
+                        <div id="sig_img_container_1" class="hidden flex-col items-center">
+                            <img id="sig_img_1" class="max-h-[60px] object-contain" src="" alt="ลายเซ็นผู้จัดทำ">
+                            <button onclick="clearSignature(1)" class="no-print mt-1 text-[10px] text-rose-500 hover:text-rose-700 hover:underline">
+                                <i class="fa-solid fa-trash-can"></i> ลบลายเซ็น
+                            </button>
+                        </div>
+                        <!-- Unsigned State -->
+                        <button id="sig_btn_1" onclick="openSignatureModal(1)" class="no-print bg-white border border-gray-300 text-slate-600 hover:bg-slate-100 px-3 py-1.5 rounded shadow-sm text-xs font-medium transition duration-150 flex items-center gap-1">
+                            <i class="fa-solid fa-pen-nib text-amber-500"></i> เซ็นชื่ออิเล็กทรอนิกส์
+                        </button>
+                        <!-- Print Fallback (Blank line only shown if unsigned on printing) -->
+                        <div id="sig_print_placeholder_1" class="print:block hidden text-gray-400 mt-4 border-b border-gray-300 w-32 mx-auto h-[40px]"></div>
+                    </div>
+                </div>
+                <div class="mt-2">
+                    <input type="text" id="meta_sig_name_1" oninput="saveMetaField('sig_name_1', this.value)" placeholder="กรอกชื่อผู้จัดทำ..." class="w-full text-center font-bold text-gray-700 bg-transparent border-b border-transparent hover:border-gray-300 focus:border-amber-500 focus:outline-none pb-0.5 print:hidden" value="Nattaporn Ruchiranant">
+                    <span class="hidden print:block font-bold text-slate-800 text-xs text-center" id="print_meta_sig_name_1">Nattaporn Ruchiranant</span>
+                    <p class="text-gray-400 mt-0.5">ผู้จัดทำ / ผู้ประเมิน</p>
+                </div>
+            </div>
+
+            <!-- Signature Box 2 -->
+            <div class="p-4 border border-dashed border-gray-300 rounded-lg bg-slate-50 flex flex-col justify-between print-signature-card min-h-[160px]">
+                <div>
+                    <p class="text-gray-400 text-[10px] uppercase font-bold tracking-wider mb-2">ผู้ตรวจสอบ / เจ้าของงาน</p>
+                    <div class="relative group flex flex-col items-center justify-center min-h-[80px]">
+                        <!-- Signed State -->
+                        <div id="sig_img_container_2" class="hidden flex-col items-center">
+                            <img id="sig_img_2" class="max-h-[60px] object-contain" src="" alt="ลายเซ็นผู้ตรวจสอบ">
+                            <button onclick="clearSignature(2)" class="no-print mt-1 text-[10px] text-rose-500 hover:text-rose-700 hover:underline">
+                                <i class="fa-solid fa-trash-can"></i> ลบลายเซ็น
+                            </button>
+                        </div>
+                        <!-- Unsigned State -->
+                        <button id="sig_btn_2" onclick="openSignatureModal(2)" class="no-print bg-white border border-gray-300 text-slate-600 hover:bg-slate-100 px-3 py-1.5 rounded shadow-sm text-xs font-medium transition duration-150 flex items-center gap-1">
+                            <i class="fa-solid fa-pen-nib text-amber-500"></i> เซ็นชื่ออิเล็กทรอนิกส์
+                        </button>
+                        <!-- Print Fallback -->
+                        <div id="sig_print_placeholder_2" class="print:block hidden text-gray-400 mt-4 border-b border-gray-300 w-32 mx-auto h-[40px]"></div>
+                    </div>
+                </div>
+                <div class="mt-2">
+                    <input type="text" id="meta_sig_name_2" oninput="saveMetaField('sig_name_2', this.value)" placeholder="กรอกชื่อผู้ตรวจสอบ..." class="w-full text-center font-bold text-gray-700 bg-transparent border-b border-transparent hover:border-gray-300 focus:border-amber-500 focus:outline-none pb-0.5 print:hidden" value="">
+                    <span class="hidden print:block font-bold text-slate-800 text-xs text-center" id="print_meta_sig_name_2">-</span>
+                    <p class="text-gray-400 mt-0.5">ผู้ตรวจสอบ / เจ้าของงาน</p>
+                </div>
+            </div>
+
+            <!-- Signature Box 3 -->
+            <div class="p-4 border border-dashed border-gray-300 rounded-lg bg-slate-50 flex flex-col justify-between print-signature-card min-h-[160px]">
+                <div>
+                    <p class="text-gray-400 text-[10px] uppercase font-bold tracking-wider mb-2">ผู้อนุมัติ (จป.วิชาชีพ)</p>
+                    <div class="relative group flex flex-col items-center justify-center min-h-[80px]">
+                        <!-- Signed State -->
+                        <div id="sig_img_container_3" class="hidden flex-col items-center">
+                            <img id="sig_img_3" class="max-h-[60px] object-contain" src="" alt="ลายเซ็นผู้อนุมัติ">
+                            <button onclick="clearSignature(3)" class="no-print mt-1 text-[10px] text-rose-500 hover:text-rose-700 hover:underline">
+                                <i class="fa-solid fa-trash-can"></i> ลบลายเซ็น
+                            </button>
+                        </div>
+                        <!-- Unsigned State -->
+                        <button id="sig_btn_3" onclick="openSignatureModal(3)" class="no-print bg-white border border-gray-300 text-slate-600 hover:bg-slate-100 px-3 py-1.5 rounded shadow-sm text-xs font-medium transition duration-150 flex items-center gap-1">
+                            <i class="fa-solid fa-pen-nib text-amber-500"></i> เซ็นชื่ออิเล็กทรอนิกส์
+                        </button>
+                        <!-- Print Fallback -->
+                        <div id="sig_print_placeholder_3" class="print:block hidden text-gray-400 mt-4 border-b border-gray-300 w-32 mx-auto h-[40px]"></div>
+                    </div>
+                </div>
+                <div class="mt-2">
+                    <input type="text" id="meta_sig_name_3" oninput="saveMetaField('sig_name_3', this.value)" placeholder="กรอกชื่อผู้อนุมัติ..." class="w-full text-center font-bold text-gray-700 bg-transparent border-b border-transparent hover:border-gray-300 focus:border-amber-500 focus:outline-none pb-0.5 print:hidden" value="">
+                    <span class="hidden print:block font-bold text-slate-800 text-xs text-center" id="print_meta_sig_name_3">-</span>
+                    <p class="text-gray-400 mt-0.5">ผู้อนุมัติ (จป.วิชาชีพ)</p>
+                </div>
+            </div>
+
+        </div>
+
+    </div>
+
+    <!-- Electronic Signature Pad Modal -->
+    <div id="signatureModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden justify-center items-center p-4 no-print">
+        <div class="bg-white rounded-xl shadow-2xl border border-slate-200 max-w-lg w-full overflow-hidden transform scale-95 transition-transform duration-200 flex flex-col">
+            <!-- Modal Header -->
+            <div class="bg-slate-800 text-white px-5 py-4 flex justify-between items-center">
+                <div class="flex items-center gap-2">
+                    <i class="fa-solid fa-file-signature text-amber-400 text-lg"></i>
+                    <h3 class="font-bold text-sm md:text-base">ลงนามผู้มีอำนาจอิเล็กทรอนิกส์ (E-Signature)</h3>
+                </div>
+                <button onclick="closeSignatureModal()" class="text-slate-400 hover:text-white transition duration-150 text-lg">
+                    <i class="fa-solid fa-times"></i>
+                </button>
+            </div>
+            
+            <!-- Canvas Drawing Area -->
+            <div class="p-5 flex flex-col items-center">
+                <p class="text-xs text-gray-500 mb-3 text-center">ใช้เมาส์เขียน หรือเขียนสัมผัสบนหน้าจอเพื่อเซ็นชื่อลงในช่องสี่เหลี่ยมด้านล่าง</p>
+                
+                <div class="border-2 border-dashed border-slate-300 rounded-lg bg-slate-50 w-full relative sig-canvas-container flex items-center justify-center">
+                    <!-- Guidelines backdrop helper -->
+                    <div class="absolute inset-0 flex items-center justify-center pointer-events-none opacity-[0.07] select-none">
+                        <div class="border-t border-slate-900 w-11/12"></div>
+                    </div>
+                    <canvas id="signatureCanvas" width="460" height="200" class="relative z-10 block cursor-crosshair max-w-full rounded-lg"></canvas>
+                </div>
+            </div>
+
+            <!-- Modal Footer -->
+            <div class="bg-slate-50 px-5 py-3 border-t border-slate-200 flex justify-end gap-2">
+                <button onclick="clearCanvas()" class="px-4 py-2 text-slate-600 hover:text-slate-800 hover:bg-slate-100 rounded-lg text-sm font-semibold transition duration-150">
+                    <i class="fa-solid fa-eraser"></i> ล้างหน้าจอ
+                </button>
+                <button onclick="saveCanvas()" class="px-5 py-2 bg-slate-800 hover:bg-slate-900 text-white rounded-lg text-sm font-semibold transition duration-150 flex items-center gap-1 shadow-sm">
+                    <i class="fa-solid fa-check"></i> บันทึกลายเซ็น
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Custom Modern Confirmation Dialog (Replaces native confirm) -->
+    <div id="confirmModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden justify-center items-center p-4 no-print">
+        <div class="bg-white rounded-xl shadow-2xl border border-slate-200 max-w-md w-full overflow-hidden p-6 text-center">
+            <div class="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-amber-100 text-amber-600 mb-4">
+                <i class="fa-solid fa-triangle-exclamation text-xl"></i>
+            </div>
+            <h3 class="text-lg font-bold text-gray-800 mb-2" id="confirmTitle">ยืนยันการทำรายการ</h3>
+            <p class="text-sm text-gray-500 mb-6" id="confirmMessage">เนื้อหาแจ้งเตือนรายละเอียดการแก้ไขงาน</p>
+            <div class="flex justify-center gap-3">
+                <button id="confirmCancelBtn" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-sm font-semibold transition duration-150">
+                    ยกเลิก
+                </button>
+                <button id="confirmOkBtn" class="px-4 py-2 bg-slate-800 hover:bg-slate-900 text-white rounded-lg text-sm font-semibold transition duration-150 shadow-sm">
+                    ตกลงยืนยัน
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- JS Logic -->
+    <script>
+        // Initial dataset based on user JSA
+        const initialData = [
+            {
+                id: 1,
+                step: "งานกั้นพื้นที่การทำงาน",
+                desc: "1. เตรียมอุปกรณ์ในการทำงาน\n2. เตรียมอุปกรณ์ปิดกั้นพื้นที่+ป้ายเตือนระหว่างทำงาน\n3. สำรวจสิ่งกีดขวางบริเวณพื้นที่จะเข้าทำงาน\n4. ตรวจสอบเครื่องมือก่อนเริ่มงาน",
+                manpower: "7",
+                hazards: "1. เสี่ยงได้รับอุบัติเหตุ ลื่นล้ม สะดุด จากสิ่งกีดขวาง\n2. เสี่ยงได้รับอันตรายจากเครื่องมือไม่พร้อมใช้งาน (ไฟฟ้าช็อต)\n3. เสี่ยงการเกิดเพลิงไหม้จากการเชื่อม",
+                measures: "1. จัดเตรียมพื้นที่ให้อยู่ในสภาพพร้อมทำงาน จัดเก็บสิ่งกีดขวางออกให้เรียบร้อย\n2. ปิดกั้นและแบ่งพื้นที่การทำงานให้ชัดเจนด้วยเทปและกรวย\n3. ติดตั้งป้ายเตือนต่างๆ ให้ครบ\n4. ตรวจสอบเครื่องมือให้อยู่ในสภาพพร้อมใช้งาน\n5. เตรียมอุปกรณ์ดับเพลิงให้พร้อมขณะเชื่อม"
+            },
+            {
+                id: 2,
+                step: "งานรื้อถอน และขนทิ้ง",
+                desc: "1. งานรื้อถอนห้อง Isowall\n2. รื้อผนังปูนเดิมออก\n3. ขนย้ายขยะไปทิ้งนอกพื้นที่",
+                manpower: "7",
+                hazards: "1. เศษฝุ่นละอองเข้าดวงตาขณะการรื้อผนัง\n2. เสี่ยงจากการสะดุดหกล้ม ขณะขึ้นบันได\n3. เกิดบาดแผลจากของมีคมขณะทำงาน\n4. ระมัดระวังไฟฟ้าลัดวงจร",
+                measures: "1. ใส่อุปกรณ์ PPE เช่น ผ้าปิดจมูก ถุงมือ แว่นตา\n2. ระมัดระวังในการก้าวเดินขนย้ายขึ้นลง\n3. ระมัดระวังขณะขนย้ายให้ยกของด้วยท่าที่ถูกต้อง\n4. เช็คระบบไฟฟ้าก่อนทำงานว่ามีการตัดระบบไฟเรียบร้อย"
+            },
+            {
+                id: 3,
+                step: "งานตัดช่องลิฟท์\nงานเสริมโครงสร้างพื้น",
+                desc: "1. งานเชื่อม เสริมโครงสร้างรับพื้นเดิม\n2. งานตัดพื้นคอนกรีตเพื่อทำช่องลิฟท์\n3. ขนย้ายเศษปูนขนทิ้ง",
+                manpower: "7",
+                hazards: "1. อันตรายขณะยกเหล็กเพื่อเสริมโครงสร้าง\n2. อันตรายจากการเชื่อมเหล็ก\n3. อันตรายจากการตัดพื้นคอนกรีต",
+                measures: "1. ใส่อุปกรณ์ PPE เช่น ผ้าปิดจมูก ถุงมือ แว่นตา\n2. เตรียมอุปกรณ์ดับเพลิงให้พร้อมขณะเชื่อม\n3. ระมัดระวังขณะขนย้ายให้ยกของด้วยท่าที่ถูกต้อง"
+            }
+        ];
+
+        // Load data from LocalStorage
+        let currentData = JSON.parse(localStorage.getItem('jsaData')) || initialData;
+        let documentCodeValue = localStorage.getItem('jsaDocCode') || 'JSA-SAF-001';
+        
+        let metaFields = JSON.parse(localStorage.getItem('jsaMeta')) || {
+            company: '',
+            project: '',
+            location: '',
+            creator: 'Nattaporn Ruchiranant',
+            created_date: '',
+            work_date: '',
+            reviewer: '',
+            approver: '',
+            tel: '',
+            dept: '',
+            time: '',
+            sig_name_1: 'Nattaporn Ruchiranant',
+            sig_name_2: '',
+            sig_name_3: ''
+        };
+
+        // Signature image DataURLs
+        let savedSignatures = JSON.parse(localStorage.getItem('jsaSignatures')) || {
+            sig1: '',
+            sig2: '',
+            sig3: ''
+        };
+
+        // Helper to format date cleanly for print spans (DD/MM/YYYY Buddhist Year)
+        function formatThaiDate(dateString) {
+            if (!dateString) return '-';
+            const parts = dateString.split('-');
+            if (parts.length === 3) {
+                const day = parts[2];
+                const month = parts[1];
+                const year = parseInt(parts[0]) + 543; // convert Gregorian to Buddhist era
+                return `${day}/${month}/${year}`;
+            }
+            return dateString;
+        }
+
+        // Render form contents on page loads
+        function initFormValues() {
+            // Document Code
+            document.getElementById('docCode').value = documentCodeValue;
+            document.getElementById('print_docCode').innerText = documentCodeValue;
+
+            // Meta Info Fields
+            for (const key in metaFields) {
+                const element = document.getElementById(`meta_${key}`);
+                if (element) {
+                    element.value = metaFields[key];
+                }
+                
+                const printSpan = document.getElementById(`print_meta_${key}`);
+                if (printSpan) {
+                    if (metaFields[key] && (key === 'created_date' || key === 'work_date')) {
+                        printSpan.innerText = formatThaiDate(metaFields[key]);
+                    } else {
+                        printSpan.innerText = metaFields[key] || '-';
+                    }
+                }
+            }
+
+            // Names inside Signature Boxes
+            document.getElementById('meta_sig_name_1').value = metaFields.sig_name_1 || '';
+            document.getElementById('meta_sig_name_2').value = metaFields.sig_name_2 || '';
+            document.getElementById('meta_sig_name_3').value = metaFields.sig_name_3 || '';
+
+            document.getElementById('print_meta_sig_name_1').innerText = metaFields.sig_name_1 || '-';
+            document.getElementById('print_meta_sig_name_2').innerText = metaFields.sig_name_2 || '-';
+            document.getElementById('print_meta_sig_name_3').innerText = metaFields.sig_name_3 || '-';
+
+            // Load Saved Signatures
+            for (let i = 1; i <= 3; i++) {
+                renderSignatureState(i);
+            }
+
+            renderTable();
+        }
+
+        // Save generic meta fields to memory
+        function saveMetaField(fieldName, value) {
+            metaFields[fieldName] = value;
+            localStorage.setItem('jsaMeta', JSON.stringify(metaFields));
+            
+            const printSpan = document.getElementById(`print_meta_${fieldName}`);
+            if (printSpan) {
+                if (value && (fieldName === 'created_date' || fieldName === 'work_date')) {
+                    printSpan.innerText = formatThaiDate(value);
+                } else {
+                    printSpan.innerText = value || '-';
+                }
+            }
+
+            // Sync print text specifically for signature box names
+            if (fieldName === 'sig_name_1') {
+                document.getElementById('print_meta_sig_name_1').innerText = value || '-';
+            } else if (fieldName === 'sig_name_2') {
+                document.getElementById('print_meta_sig_name_2').innerText = value || '-';
+            } else if (fieldName === 'sig_name_3') {
+                document.getElementById('print_meta_sig_name_3').innerText = value || '-';
+            }
+        }
+
+        // Save Document code
+        function saveDocCode(value) {
+            documentCodeValue = value;
+            localStorage.setItem('jsaDocCode', value);
+            document.getElementById('print_docCode').innerText = value || '-';
+        }
+
+        // Rendering table row structure with duplicate print spans to prevent text cutoffs
+        function renderTable() {
+            const tbody = document.getElementById('tableBody');
+            tbody.innerHTML = '';
+
+            currentData.forEach((row, index) => {
+                const tr = document.createElement('tr');
+                tr.className = "border-b border-gray-300 text-gray-700 hover:bg-slate-50 transition";
+                tr.innerHTML = `
+                    <td class="p-2 border-r border-gray-300 text-center font-bold text-slate-600 bg-slate-100 relative group">
+                        ${index + 1}
+                        <button onclick="confirmRemoveRow(${index})" class="no-print absolute top-1 left-1 bg-rose-500 text-white rounded-full w-4 h-4 text-[10px] hidden group-hover:flex items-center justify-center shadow hover:bg-rose-600 transition" title="ลบขั้นตอนงานนี้">
+                            <i class="fa-solid fa-times"></i>
+                        </button>
+                    </td>
+                    <td class="p-3 border-r border-gray-300">
+                        <textarea oninput="updateField(${index}, 'step', this.value); this.nextElementSibling.innerText = this.value;" class="w-full bg-transparent focus:bg-white focus:ring-1 focus:ring-amber-500 rounded p-1 resize-y min-h-[60px] focus:outline-none print:hidden" placeholder="ระบุขั้นตอนหลัก...">${row.step}</textarea>
+                        <div class="hidden print:block whitespace-pre-wrap text-slate-800 leading-relaxed font-semibold break-words text-left">${row.step}</div>
+                    </td>
+                    <td class="p-3 border-r border-gray-300">
+                        <textarea oninput="updateField(${index}, 'desc', this.value); this.nextElementSibling.innerText = this.value;" class="w-full bg-transparent focus:bg-white focus:ring-1 focus:ring-amber-500 rounded p-1 resize-y min-h-[60px] focus:outline-none no-scrollbar print:hidden" placeholder="1. รายละเอียดงาน...">${row.desc}</textarea>
+                        <div class="hidden print:block whitespace-pre-wrap text-slate-700 leading-relaxed break-words text-left">${row.desc}</div>
+                    </td>
+                    <td class="p-2 border-r border-gray-300 text-center">
+                        <input type="text" oninput="updateField(${index}, 'manpower', this.value); this.nextElementSibling.innerText = this.value;" class="w-full bg-transparent text-center focus:bg-white focus:ring-1 focus:ring-amber-500 rounded p-1 focus:outline-none print:hidden" value="${row.manpower}">
+                        <div class="hidden print:block text-center font-bold text-slate-800">${row.manpower}</div>
+                    </td>
+                    <td class="p-3 border-r border-gray-300">
+                        <textarea oninput="updateField(${index}, 'hazards', this.value); this.nextElementSibling.innerText = this.value;" class="w-full bg-transparent focus:bg-white focus:ring-1 focus:ring-amber-500 rounded p-1 resize-y min-h-[60px] focus:outline-none text-rose-700 font-medium print:hidden" placeholder="1. คาดการณ์อันตราย...">${row.hazards}</textarea>
+                        <div class="hidden print:block whitespace-pre-wrap text-rose-700 leading-relaxed font-medium break-words text-left">${row.hazards}</div>
+                    </td>
+                    <td class="p-3 border-r border-gray-300">
+                        <textarea oninput="updateField(${index}, 'measures', this.value); this.nextElementSibling.innerText = this.value;" class="w-full bg-transparent focus:bg-white focus:ring-1 focus:ring-amber-500 rounded p-1 resize-y min-h-[60px] focus:outline-none text-emerald-800 font-medium print:hidden" placeholder="1. มาตรการความปลอดภัย...">${row.measures}</textarea>
+                        <div class="hidden print:block whitespace-pre-wrap text-emerald-800 leading-relaxed font-medium break-words text-left">${row.measures}</div>
+                    </td>
+                    <td class="p-1 border-r border-gray-300 text-center w-[3.5%] text-[10px] text-gray-400 select-none">
+                        Sub
+                        <div class="mt-1 h-4 w-4 mx-auto border border-gray-400 rounded"></div>
+                    </td>
+                    <td class="p-1 text-center w-[3.5%] text-[10px] text-gray-400 select-none">
+                        Owner
+                        <div class="mt-1 h-4 w-4 mx-auto border border-gray-400 rounded"></div>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+            autoGrowAll();
+        }
+
+        function updateField(index, field, value) {
+            currentData[index][field] = value;
+            saveToStorage();
+        }
+
+        function addNewRow() {
+            currentData.push({
+                id: Date.now(),
+                step: "ขั้นตอนใหม่",
+                desc: "1. \n2. ",
+                manpower: "1",
+                hazards: "1. \n2. ",
+                measures: "1. \n2. "
+            });
+            renderTable();
+            saveToStorage();
+        }
+
+        function saveToStorage() {
+            localStorage.setItem('jsaData', JSON.stringify(currentData));
+        }
+
+        // Auto-adjust height of textareas dynamically
+        function autoGrowAll() {
+            const textareas = document.querySelectorAll('textarea');
+            textareas.forEach(textarea => {
+                textarea.style.height = 'auto';
+                textarea.style.height = (textarea.scrollHeight + 2) + 'px';
+                
+                // Add event listener for live growing
+                textarea.addEventListener('input', function() {
+                    this.style.height = 'auto';
+                    this.style.height = (this.scrollHeight + 2) + 'px';
+                });
+            });
+        }
+
+        // Safe Custom Dialog Boxes (Avoid browser alerts/confirms completely)
+        function showCustomConfirm(title, message, onOk) {
+            const modal = document.getElementById('confirmModal');
+            const titleEl = document.getElementById('confirmTitle');
+            const messageEl = document.getElementById('confirmMessage');
+            const okBtn = document.getElementById('confirmOkBtn');
+            const cancelBtn = document.getElementById('confirmCancelBtn');
+
+            titleEl.textContent = title;
+            messageEl.textContent = message;
+            
+            // Show Modal with clean transition classes
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+
+            const cleanUp = () => {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            };
+
+            okBtn.onclick = () => {
+                cleanUp();
+                if (onOk) onOk();
+            };
+
+            cancelBtn.onclick = () => {
+                cleanUp();
+            };
+        }
+
+        function confirmRemoveRow(index) {
+            showCustomConfirm(
+                "ต้องการลบแถวงาน?", 
+                `คุณแน่ใจหรือไม่ว่าต้องการลบแถวลำดับที่ ${index + 1} ออกจากตาราง JSA?`, 
+                () => {
+                    currentData.splice(index, 1);
+                    renderTable();
+                    saveToStorage();
+                }
+            );
+        }
+
+        function confirmReset() {
+            showCustomConfirm(
+                "รีเซ็ตข้อมูลทั้งหมด?", 
+                "การรีเซ็ตจะล้างข้อมูลที่คุณกรอกทั้งหมดรวมทั้งรูปภาพลายเซ็น และคืนค่าตั้งต้นแบบฟอร์ม JSA คุณต้องการดำเนินการต่อหรือไม่?", 
+                () => {
+                    localStorage.clear();
+                    currentData = JSON.parse(JSON.stringify(initialData));
+                    documentCodeValue = 'JSA-SAF-001';
+                    metaFields = {
+                        company: '',
+                        project: '',
+                        location: '',
+                        creator: 'Nattaporn Ruchiranant',
+                        created_date: '',
+                        work_date: '',
+                        reviewer: '',
+                        approver: '',
+                        tel: '',
+                        dept: '',
+                        time: '',
+                        sig_name_1: 'Nattaporn Ruchiranant',
+                        sig_name_2: '',
+                        sig_name_3: ''
+                    };
+                    savedSignatures = {
+                        sig1: '',
+                        sig2: '',
+                        sig3: ''
+                    };
+                    initFormValues();
+                }
+            );
+        }
+
+        // Electronic Signature Pad Canvas Functions
+        let activeSignatureIndex = null;
+        const canvas = document.getElementById('signatureCanvas');
+        const ctx = canvas.getContext('2d');
+        let isDrawing = false;
+        let lastX = 0;
+        let lastY = 0;
+
+        // Make canvas drawing look smooth and natural
+        ctx.strokeStyle = "#0f172a"; // slate-900 color for high-contrast signing
+        ctx.lineWidth = 3;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+
+        function openSignatureModal(index) {
+            activeSignatureIndex = index;
+            const modal = document.getElementById('signatureModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            clearCanvas(); // Clear initial state
+            
+            // Adjust canvas to container width to support mobile screens
+            resizeCanvas();
+        }
+
+        function closeSignatureModal() {
+            const modal = document.getElementById('signatureModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            activeSignatureIndex = null;
+        }
+
+        function resizeCanvas() {
+            const containerWidth = canvas.parentElement.clientWidth;
+            // Scale dynamically up to 460px
+            const targetWidth = Math.min(460, containerWidth - 20);
+            canvas.style.width = targetWidth + 'px';
+            
+            // Fix coordinates ratio
+            const currentDataUrl = canvas.toDataURL();
+            const tempImg = new Image();
+            tempImg.src = currentDataUrl;
+            tempImg.onload = () => {
+                // Keep background styling
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                ctx.drawImage(tempImg, 0, 0);
+                
+                // Re-apply styles after resizing
+                ctx.strokeStyle = "#0f172a";
+                ctx.lineWidth = 3;
+                ctx.lineCap = 'round';
+                ctx.lineJoin = 'round';
+            };
+        }
+
+        // Event Listeners for drawing actions
+        function getCoordinates(e) {
+            const rect = canvas.getBoundingClientRect();
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+            
+            // Calculate coordinates matching high-def internal canvas resolution
+            return {
+                x: (clientX - rect.left) * (canvas.width / rect.width),
+                y: (clientY - rect.top) * (canvas.height / rect.height)
+            };
+        }
+
+        function startDrawing(e) {
+            isDrawing = true;
+            const coords = getCoordinates(e);
+            lastX = coords.x;
+            lastY = coords.y;
+            
+            // Handle single dot tap
+            ctx.beginPath();
+            ctx.arc(lastX, lastY, ctx.lineWidth / 2, 0, Math.PI * 2);
+            ctx.fillStyle = ctx.strokeStyle;
+            ctx.fill();
+        }
+
+        function draw(e) {
+            if (!isDrawing) return;
+            e.preventDefault(); // Prevent scrolling gestures on mobile while signing
+            
+            const coords = getCoordinates(e);
+            
+            ctx.beginPath();
+            ctx.moveTo(lastX, lastY);
+            ctx.lineTo(coords.x, coords.y);
+            ctx.stroke();
+            
+            lastX = coords.x;
+            lastY = coords.y;
+        }
+
+        function stopDrawing() {
+            isDrawing = false;
+        }
+
+        // Bind drawing event listeners (Mouse & Touch)
+        canvas.addEventListener('mousedown', startDrawing);
+        canvas.addEventListener('mousemove', draw);
+        canvas.addEventListener('mouseup', stopDrawing);
+        canvas.addEventListener('mouseout', stopDrawing);
+
+        canvas.addEventListener('touchstart', startDrawing, { passive: false });
+        canvas.addEventListener('touchmove', draw, { passive: false });
+        canvas.addEventListener('touchend', stopDrawing);
+
+        // Clear signature helper
+        function clearCanvas() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+
+        // Convert signature canvas to Base64 image
+        function saveCanvas() {
+            if (!activeSignatureIndex) return;
+
+            const dataUrl = canvas.toDataURL();
+            
+            // Save in cache
+            savedSignatures[`sig${activeSignatureIndex}`] = dataUrl;
+            localStorage.setItem('jsaSignatures', JSON.stringify(savedSignatures));
+
+            // Render signature update
+            renderSignatureState(activeSignatureIndex);
+            closeSignatureModal();
+        }
+
+        function clearSignature(index) {
+            savedSignatures[`sig${index}`] = '';
+            localStorage.setItem('jsaSignatures', JSON.stringify(savedSignatures));
+            renderSignatureState(index);
+        }
+
+        function renderSignatureState(index) {
+            const imgContainer = document.getElementById(`sig_img_container_${index}`);
+            const btn = document.getElementById(`sig_btn_${index}`);
+            const img = document.getElementById(`sig_img_${index}`);
+            const printPlaceholder = document.getElementById(`sig_print_placeholder_${index}`);
+            const signatureData = savedSignatures[`sig${index}`];
+
+            if (signatureData) {
+                img.src = signatureData;
+                imgContainer.classList.remove('hidden');
+                imgContainer.classList.add('flex');
+                btn.classList.add('hidden');
+                if (printPlaceholder) {
+                    printPlaceholder.classList.add('hidden');
+                    printPlaceholder.classList.remove('print:block');
+                }
+            } else {
+                img.src = '';
+                imgContainer.classList.add('hidden');
+                imgContainer.classList.remove('flex');
+                btn.classList.remove('hidden');
+                if (printPlaceholder) {
+                    printPlaceholder.classList.remove('hidden');
+                    printPlaceholder.classList.add('print:block');
+                }
+            }
+        }
+
+        // Trigger resize handler when screen rotates or adjusts size
+        window.addEventListener('resize', () => {
+            if (activeSignatureIndex) {
+                resizeCanvas();
+            }
+        });
+
+        // Initialize App
+        window.onload = initFormValues;
+    </script>
+</body>
+</html>
